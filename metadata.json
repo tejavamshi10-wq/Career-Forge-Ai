@@ -1,0 +1,8 @@
+{
+  "name": "Remix CareerForge AI",
+  "description": "AI-powered personal career operating system for college students — turning career goals into skills, projects, and proof.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

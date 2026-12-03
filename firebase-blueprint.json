@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "UserAccountPrivate": {
+      "title": "UserAccountPrivate",
+      "description": "Authenticated student account PII stored strictly in a private owner-only subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "CareerWorkspaceDoc": {
+      "title": "CareerWorkspaceDoc",
+      "description": "Student CareerOS workspace document containing career profile, learning roadmap, projects, showcase metadata, and agent memory.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "targetRole": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "readinessScore": {
+          "type": "number"
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "workspaceData": {
+          "type": "object",
+          "description": "Structured CareerWorkspaceState map stored natively in Firestore."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "studentName",
+        "targetRole",
+        "readinessScore",
+        "isDemo",
+        "workspaceData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeepResearchReportDoc": {
+      "title": "DeepResearchReportDoc",
+      "description": "Autonomous Gemini Deep Research report linked to an authenticated student.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "interactionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "completed", "failed"],
+          "maxLength": 32
+        },
+        "reportMarkdown": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "citations": {
+          "type": "array",
+          "description": "Up to 40 verified citation links"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "interactionId",
+        "query",
+        "status",
+        "reportMarkdown",
+        "citations",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserAccountPrivate" },
+      "description": "Owner-only private user PII document (docId = 'account')."
+    },
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/CareerWorkspaceDoc" },
+      "description": "Owner-only student CareerOS workspace state."
+    },
+    "/users/{userId}/researchReports/{reportId}": {
+      "schema": { "$ref": "#/entities/DeepResearchReportDoc" },
+      "description": "Owner-only saved Gemini Deep Research reports."
+    }
+  }
+}

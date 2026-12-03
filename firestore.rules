@@ -1,0 +1,263 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidUserAccountPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.photoURL is string
+        && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceDataMap(ws) {
+      return ws is map
+        && ws.keys().hasAll([
+          'profile',
+          'analysis',
+          'learningModules',
+          'sevenDayPlan',
+          'projects',
+          'weeklyActions',
+          'nextBestMove',
+          'thisWeekGoal',
+          'todayAction',
+          'forgeHistory',
+          'projectChats',
+          'lastUpdated'
+        ])
+        && ws.keys().hasOnly([
+          'profile',
+          'analysis',
+          'learningModules',
+          'sevenDayPlan',
+          'projects',
+          'weeklyActions',
+          'nextBestMove',
+          'thisWeekGoal',
+          'todayAction',
+          'forgeHistory',
+          'projectChats',
+          'isDemo',
+          'lastUpdated'
+        ])
+        && ws.profile is map
+        && ws.analysis is map
+        && ws.learningModules is list
+        && ws.learningModules.size() <= 40
+        && ws.sevenDayPlan is list
+        && ws.sevenDayPlan.size() <= 14
+        && ws.projects is list
+        && ws.projects.size() <= 20
+        && ws.weeklyActions is list
+        && ws.weeklyActions.size() <= 20
+        && ws.nextBestMove is map
+        && ws.thisWeekGoal is string
+        && ws.thisWeekGoal.size() <= 500
+        && ws.todayAction is string
+        && ws.todayAction.size() <= 500
+        && ws.forgeHistory is list
+        && ws.forgeHistory.size() <= 100
+        && ws.projectChats is map
+        && ws.lastUpdated is string
+        && ws.lastUpdated.size() <= 64;
+    }
+
+    function isValidCareerWorkspaceDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'studentName',
+          'targetRole',
+          'readinessScore',
+          'isDemo',
+          'workspaceData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'studentName',
+          'targetRole',
+          'readinessScore',
+          'isDemo',
+          'workspaceData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerUid is string
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.studentName is string
+        && data.studentName.size() >= 1
+        && data.studentName.size() <= 120
+        && data.targetRole is string
+        && data.targetRole.size() >= 1
+        && data.targetRole.size() <= 120
+        && data.readinessScore is number
+        && data.readinessScore >= 0
+        && data.readinessScore <= 100
+        && data.isDemo is bool
+        && isValidWorkspaceDataMap(data.workspaceData)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResearchCitations(citations) {
+      return citations is list
+        && citations.size() <= 40
+        && (citations.size() == 0 || (citations[0] is map && citations[0].keys().hasOnly(['title', 'url'])));
+    }
+
+    function isValidDeepResearchReportDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'interactionId',
+          'query',
+          'status',
+          'reportMarkdown',
+          'citations',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'interactionId',
+          'query',
+          'status',
+          'reportMarkdown',
+          'citations',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerUid is string
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.interactionId is string
+        && data.interactionId.size() >= 1
+        && data.interactionId.size() <= 200
+        && data.query is string
+        && data.query.size() >= 1
+        && data.query.size() <= 1000
+        && data.status in ['in_progress', 'completed', 'failed']
+        && data.reportMarkdown is string
+        && data.reportMarkdown.size() <= 120000
+        && isValidResearchCitations(data.citations)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && docId == 'account' && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && docId == 'account'
+        && isOwner(userId)
+        && isValidUserAccountPrivate(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && docId == 'account'
+        && isOwner(userId)
+        && isValidUserAccountPrivate(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && docId == 'account' && isOwner(userId);
+    }
+
+    match /users/{userId}/workspaces/{workspaceId} {
+      allow get: if isValidId(userId) && isValidId(workspaceId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isValidId(workspaceId)
+        && isOwner(userId)
+        && isValidCareerWorkspaceDoc(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidId(workspaceId)
+        && isOwner(userId)
+        && isValidCareerWorkspaceDoc(incoming(), userId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentName',
+          'targetRole',
+          'readinessScore',
+          'isDemo',
+          'workspaceData',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(workspaceId) && isOwner(userId);
+    }
+
+    match /users/{userId}/researchReports/{reportId} {
+      allow get: if isValidId(userId) && isValidId(reportId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isValidId(reportId)
+        && isOwner(userId)
+        && isValidDeepResearchReportDoc(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidId(reportId)
+        && isOwner(userId)
+        && existing().status == 'in_progress'
+        && isValidDeepResearchReportDoc(incoming(), userId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().interactionId == existing().interactionId
+        && incoming().query == existing().query
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'reportMarkdown',
+          'citations',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(reportId) && isOwner(userId);
+    }
+  }
+}
